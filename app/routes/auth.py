@@ -30,6 +30,26 @@ def logout(request: Request):
     return auth_service.logout(request)
 
 
+@router.get("/criar-conta")
+def criar_conta_page(request: Request):
+    return auth_service.criar_conta_page(request)
+
+
+@router.post("/criar-conta")
+@limiter.limit("3/hour")
+def criar_conta_submit(
+    request: Request,
+    nome: str = Form(...),
+    email: str = Form(...),
+    email2: str = Form(""),
+    password: str = Form(...),
+    password2: str = Form(...),
+    role: str = Form("autor"),
+    db: Session = Depends(get_db),
+):
+    return auth_service.criar_conta_submit(request, nome, email, email2, password, password2, role, db)
+
+
 @router.get("/recuperar-senha")
 def recuperar_senha_page(request: Request):
     return auth_service.recuperar_senha_page(request)
@@ -59,9 +79,7 @@ def recuperar_senha_definir_submit(
     password2: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    return auth_service.recuperar_senha_definir_submit(
-        request, password, password2, db
-    )
+    return auth_service.recuperar_senha_definir_submit(request, password, password2, db)
 
 
 @router.get("/usuarios")
@@ -122,3 +140,27 @@ def usuario_edit_submit(
         password=password,
         db=db,
     )
+
+
+@router.get("/usuarios-pendentes")
+def usuarios_pendentes_page(request: Request, db: Session = Depends(get_db)):
+    return auth_service.usuarios_pendentes_page(request, db)
+
+
+@router.post("/usuarios/{user_id}/aprovar")
+def usuario_aprovar_submit(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    return auth_service.usuario_aprovar_submit(user_id, request, db)
+
+
+@router.post("/usuarios/{user_id}/rejeitar")
+def usuario_rejeitar_submit(
+    user_id: int,
+    request: Request,
+    motivo: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    return auth_service.usuario_rejeitar_submit(user_id, request, motivo, db)

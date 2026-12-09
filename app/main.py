@@ -37,6 +37,7 @@ from .routes import mapa_aplicacao as mapa_aplicacao_routes
 from .routes import revisao_edicao as revisao_edicao_routes
 from .routes import central_notificacoes as central_notificacoes_routes
 from .routes import alertas_api as alertas_api_routes
+from .routes import dominio_status as dominio_status_routes
 from .services.pages import response_home
 from .access_control import SraAutorRouteGuardMiddleware
 
@@ -297,6 +298,7 @@ def chrome_devtools_config():
 app.include_router(auth_routes.router)
 app.include_router(central_notificacoes_routes.router)
 app.include_router(alertas_api_routes.router)
+app.include_router(dominio_status_routes.router)
 app.include_router(governanca_relatorio_routes.router)
 app.include_router(page_routes.router)
 app.include_router(mapa_aplicacao_routes.router)

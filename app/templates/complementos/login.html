@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block head_extra %}
 <link href="/static/css/usuarios.css" rel="stylesheet" />
-{% endblock %}
-{% block title %}Entrar{% endblock %}
+{% endblock head_extra %}
+{% block title %}Entrar{% endblock title %}
 {% block auth %}
   <div class="login-card">
     <h1>SRA · PLI-SP</h1>
@@ -32,7 +32,9 @@
     </form>
     <p class="login-extra">
       <a class="login-forgot-link" href="/recuperar-senha">Esqueci minha senha</a>
+      <span class="login-divider">|</span>
+      <a class="login-forgot-link" href="/criar-conta">Criar conta</a>
     </p>
     <script src="/static/js/login.js"></script>
   </div>
-{% endblock %}
+{% endblock auth %}

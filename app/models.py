@@ -18,23 +18,40 @@ from .db import Base
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (
-        UniqueConstraint("email", "role", name="uq_users_email_role"),
-        Index("ix_users_email", "email"),
-    )
     id = Column(Integer, primary_key=True)
-    email = Column(String(255), nullable=False)
-    # E-mail secundário (obrigatório): contacto alternativo na UI; login continua
-    # a usar ``email``.
-    email2 = Column(String(255), nullable=False)
     nome = Column(String(255), nullable=False)
+    email = Column(String(255), nullable=False)
+    email2 = Column(String(255), nullable=True)
     password_hash = Column(String(255), nullable=False)
-    role = Column(String(32), nullable=False, default="autor")  # admin, coordenador, autor
-    # Coluna «Relatório» na UI (autores). Abertura, lembretes e última chamada
-    # vão aos autores com valor true (lista pode não ter secções atribuídas).
-    # Coord/admin desliga para férias/afastamento.
-    notificacoes_ativas = Column(Boolean, nullable=False, default=True, server_default="true")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    role = Column(String(32), nullable=False, default="autor")  # autor, coordenador, admin
+    status = Column(String(32), nullable=False, default="aprovado")  # pendente, aprovado, rejeitado
+    notificacoes_ativas = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (UniqueConstraint("email", "role", name="uq_user_email_role"),)
+
+
+class DominioStatus(Base):
+    __tablename__ = "dominio_status"
+    id = Column(Integer, primary_key=True)
+    entidade = Column(String(32), nullable=False)  # secao, relatorio, entrega
+    codigo = Column(String(32), nullable=False, unique=True)  # ex: pendente, aberto, notificado
+    descricao = Column(String(100), nullable=False)  # ex: Pendente de preenchimento
+    ordem = Column(Integer, nullable=False, default=0)  # para ordenação
+    cor = Column(String(7), nullable=True)  # ex: #eab308 para tags visuais
+    ativo = Column(Boolean, nullable=False, default=True)
+
+
+class RegraTransicaoStatus(Base):
+    __tablename__ = "regra_transicao_status"
+    id = Column(Integer, primary_key=True)
+    entidade = Column(String(32), nullable=False)  # secao, relatorio, entrega, email_confirmacao
+    status_origem = Column(String(32), nullable=False)  # ex: pendente
+    status_destino = Column(String(32), nullable=False)  # ex: em_andamento
+    descricao = Column(String(200), nullable=True)  # ex: Autor pode iniciar edição
+    ativo = Column(Boolean, nullable=False, default=True)
+
+    __table_args__ = (UniqueConstraint("entidade", "status_origem", "status_destino", name="uq_regra_transicao"),)
 
 
 class Relatorio(Base):
@@ -144,6 +161,7 @@ class Bloco(Base):
     autor_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     origem = Column(String(32), nullable=False, default="manual")
     bloqueado = Column(Boolean, default=False, nullable=False)
+    status = Column(String(32), nullable=False, default="pendente")  # pendente, importado, confirmado
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -264,6 +282,25 @@ class NotificacaoEnvio(Base):
     entrega = relationship("EntregaRelatorio", back_populates="notificacoes")
 
     __table_args__ = (Index("ix_notif_entrega_data", "entrega_id", "enviada_em"),)
+
+
+class ConfirmacaoEmail(Base):
+    __tablename__ = "confirmacao_email"
+    id = Column(Integer, primary_key=True)
+    notificacao_envio_id = Column(
+        Integer,
+        ForeignKey("notificacao_envio.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    tipo_evento = Column(String(32), nullable=False)  # envio, entrega, leitura, clique
+    status = Column(String(32), nullable=False, default="pendente")  # pendente, confirmado, falha
+    ocorreu_em = Column(DateTime, nullable=True)
+    provedor_evento_id = Column(String(255), nullable=True)
+    detalhes = Column(Text, nullable=True)
+
+    notificacao_envio = relationship("NotificacaoEnvio")
+
+    __table_args__ = (Index("ix_conf_email_notif_data", "notificacao_envio_id", "ocorreu_em"),)
 
 
 class ParametrosCicloNotificacao(Base):

@@ -330,7 +330,27 @@
   background: #d6ecf5;
   color: #0e5573;
 }
+.status-enviado {
+  background: #d6ecf5;
+  color: #0e5573;
+}
+.status-validado {
+  background: #e8d5f5;
+  color: #5e2e8a;
+}
 .status-aprovada {
+  background: #dff3e4;
+  color: #1f7a3a;
+}
+.status-corrigir {
+  background: #ffe1de;
+  color: #a32219;
+}
+.status-importado {
+  background: #d6ecf5;
+  color: #0e5573;
+}
+.status-confirmado {
   background: #dff3e4;
   color: #1f7a3a;
 }

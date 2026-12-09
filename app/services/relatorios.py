@@ -13,7 +13,7 @@ from starlette.responses import RedirectResponse, Response
 from dateutil import parser as dateparser
 
 from ..db import SessionLocal, tx_session
-from ..models import Bloco, Relatorio, Secao, User
+from ..models import Bloco, Relatorio, Secao, User, RegraTransicaoStatus
 from ..bootstrap import criar_secoes_padrao
 from ..modo_edicao_blocos import definir_modo_edicao_coordenador
 from ..numeracao import consolidar_referencias, renumerar_relatorio, secao_ids_na_subarvore
@@ -24,6 +24,32 @@ from ..docx_clone_extractor import (
 )
 from .. import progress_jobs
 from ..sra_rich_html import body_to_storage
+
+from pydantic import BaseModel
+from typing import List
+
+
+# Pydantic models para validação de seções
+class ValidarSecoesRequest(BaseModel):
+    secao_ids: List[int]
+    user_id: int
+
+
+def validar_transicao_status(
+    db: Session,
+    entidade: str,
+    status_origem: str,
+    status_destino: str,
+) -> bool:
+    """Valida se uma transição de status é permitida."""
+    regra = db.query(RegraTransicaoStatus).filter(
+        RegraTransicaoStatus.entidade == entidade,
+        RegraTransicaoStatus.status_origem == status_origem,
+        RegraTransicaoStatus.status_destino == status_destino,
+        RegraTransicaoStatus.ativo == True
+    ).first()
+    return regra is not None
+
 
 from .blocos import (
     _hook_recompute_entrega,
@@ -973,6 +999,17 @@ def status_secao(  # pylint: disable=too-many-arguments
         raise HTTPException(403)
     if status not in ("pendente", "em_andamento", "aprovada"):
         raise HTTPException(400)
+
+    # Regra: não pode ter seção em_andamento com blocos confirmados
+    if status == "em_andamento":
+        from ..models import Bloco
+        blocos_confirmados = db.query(Bloco).filter(
+            Bloco.secao_id == sec.id,
+            Bloco.status == "confirmado"
+        ).first()
+        if blocos_confirmados:
+            raise HTTPException(400, detail="Não é possível colocar seção em_andamento com blocos confirmados. Use status='enviado'.")
+
     sec.status = status
     db.commit()
     del retorno
@@ -1146,3 +1183,149 @@ async def editar_secoes_lote(
             "valor": valor,
         }
     )
+
+
+# Funções para validação de seções (usadas pelo modal da central de notificações)
+def listar_secoes_por_usuario(
+    rel_id: int,
+    user_id: int,
+    request: Request,
+    db: Session,
+):
+    """Lista seções de um relatório filtrando por responsável (user_id)."""
+    u, p = _u_or_login(request, db)
+    if p is not None:
+        return p
+    user = u
+    if user.role not in ("admin", "coordenador"):
+        raise HTTPException(403, detail="Apenas administradores e coordenadores podem acessar esta API")
+
+    rel = db.query(Relatorio).filter(Relatorio.id == rel_id).one_or_none()
+    if not rel:
+        raise HTTPException(404, detail="Relatório não encontrado")
+
+    secoes = (
+        db.query(Secao)
+        .options(selectinload(Secao.blocos))
+        .filter(Secao.relatorio_id == rel_id, Secao.responsavel_id == user_id)
+        .order_by(Secao.ordem)
+        .all()
+    )
+
+    secoes_data = []
+    for sec in secoes:
+        # Renderizar conteúdo dos blocos como texto simples para preview
+        conteudo_renderizado = ""
+        for bloco in sec.blocos:
+            if bloco.conteudo:
+                conteudo_renderizado += bloco.conteudo + "\n\n"
+
+        secoes_data.append({
+            "id": sec.id,
+            "numero": sec.numero,
+            "titulo": sec.titulo,
+            "status": sec.status,
+            "conteudo_renderizado": conteudo_renderizado.strip() if conteudo_renderizado else None,
+        })
+
+    return JSONResponse({"secoes": secoes_data})
+
+
+def validar_secoes(
+    rel_id: int,
+    dados: ValidarSecoesRequest,
+    request: Request,
+    db: Session,
+):
+    """Valida seções (altera status de 'enviado' para 'validado')."""
+    rel = db.get(Relatorio, rel_id)
+    if not rel:
+        raise HTTPException(status_code=404, detail="Relatório não encontrado")
+
+    user = db.get(User, dados.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+
+    if user.role not in ["admin", "coordenador"]:
+        raise HTTPException(status_code=403, detail="Apenas admin/coordenador podem validar seções")
+
+    secoes = db.query(Secao).filter(Secao.id.in_(dados.secao_ids)).all()
+    if not secoes:
+        raise HTTPException(status_code=404, detail="Seções não encontradas")
+
+    for secao in secoes:
+        if secao.relatorio_id != rel_id:
+            raise HTTPException(status_code=400, detail=f"Seção {secao.id} não pertence ao relatório {rel_id}")
+
+        if secao.status != "enviado":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Seção {secao.id} tem status '{secao.status}', apenas 'enviado' pode ser validado"
+            )
+
+        # Validar transição de status
+        if not validar_transicao_status(db, "secao", secao.status, "validado"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Transição de status de '{secao.status}' para 'validado' não permitida"
+            )
+
+        secao.status = "validado"
+
+    db.commit()
+
+    return {
+        "mensagem": f"{len(secoes)} seção(ões) validada(s) com sucesso",
+        "secoes_validadas": len(secoes)
+    }
+
+
+def reprovar_secoes(
+    rel_id: int,
+    dados: dict,
+    request: Request,
+    db: Session,
+):
+    """Reprova seções (altera status para 'corrigir' com comentário obrigatório)."""
+    u, p = _u_or_login(request, db)
+
+    if u.role not in ["admin", "coordenador"]:
+        raise HTTPException(status_code=403, detail="Apenas admin/coordenador podem reprovar seções")
+    if p is not None:
+        return p
+    user = u
+    if user.role not in ("admin", "coordenador"):
+        raise HTTPException(403, detail="Apenas administradores e coordenadores podem reprovar seções")
+
+    if not dados.comentario or not dados.comentario.strip():
+        raise HTTPException(400, detail="Comentário obrigatório ao reprovar seções")
+
+    rel = db.query(Relatorio).filter(Relatorio.id == rel_id).one_or_none()
+    if not rel:
+        raise HTTPException(404, detail="Relatório não encontrado")
+
+    secoes = db.query(Secao).filter(
+        Secao.id.in_(dados.secao_ids),
+        Secao.relatorio_id == rel_id,
+        Secao.responsavel_id == dados.user_id,
+        Secao.status.in_(["enviado", "validado"])
+    ).all()
+
+    if not secoes:
+        raise HTTPException(404, detail="Nenhuma seção com status 'enviado' ou 'validado' encontrada para reprovar")
+
+    reprovadas = 0
+    for sec in secoes:
+        # Validar transição de status
+        if not validar_transicao_status(db, "secao", sec.status, "corrigir"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Transição de status de '{sec.status}' para 'corrigir' não permitida"
+            )
+
+        sec.status = "corrigir"
+        sec.observacao_validacao = dados.comentario.strip()
+        reprovadas += 1
+
+    db.commit()
+    return JSONResponse({"reprovadas": reprovadas})

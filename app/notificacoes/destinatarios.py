@@ -7,10 +7,10 @@ from ..models import NotificacaoEnvio, Relatorio, Secao, User
 
 
 def emails_destino_notificacao(user: User) -> list[str]:
-    """Principal primeiro, depois ``email2``; sem duplicar (case-insensitive)."""
+    """Email principal; sem duplicar (case-insensitive)."""
     out: list[str] = []
     seen: set[str] = set()
-    for raw in (user.email, user.email2):
+    for raw in (user.email,):
         e = (raw or "").strip().lower()
         if e and e not in seen:
             seen.add(e)

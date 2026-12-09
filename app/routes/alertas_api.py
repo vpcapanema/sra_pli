@@ -87,10 +87,7 @@ def usuarios_lista(
     q = db.query(User)
     if perfil:
         q = q.filter(User.role == perfil)
-    return [
-        {"id": u.id, "nome": u.nome, "email": u.email, "role": u.role}
-        for u in q.all()
-    ]
+    return [{"id": u.id, "nome": u.nome, "email": u.email, "role": u.role} for u in q.all()]
 
 
 @router.get("/frequencias-alerta")
@@ -414,11 +411,7 @@ def api_obter_agendamento(
 ):
     from ..models import AlertaAgendamento
 
-    return (
-        db.query(AlertaAgendamento)
-        .filter(AlertaAgendamento.alerta_id == alerta_id)
-        .first()
-    )
+    return db.query(AlertaAgendamento).filter(AlertaAgendamento.alerta_id == alerta_id).first()
 
 
 # ---------- Execução / Logs ----------
@@ -480,13 +473,13 @@ def api_criar_alerta_unico(
     return criar_alerta_unico(db, dados.model_dump())
 
 
-@router.get("/alertas-unico/{id}", response_model=AlertaUnicoOut)
+@router.get("/alertas-unico/{alerta_unico_id}", response_model=AlertaUnicoOut)
 def api_obter_alerta_unico(
-    id: int,
+    alerta_unico_id: int,
     db: Session = Depends(get_db),
     _=Depends(require_user_api),
 ):
-    return obter_alerta_unico(db, id)
+    return obter_alerta_unico(db, alerta_unico_id)
 
 
 @router.get("/alertas/{alerta_id}/alerta-unico", response_model=Optional[AlertaUnicoOut])
@@ -498,21 +491,21 @@ def api_obter_alerta_unico_por_alerta(
     return obter_alerta_unico_por_alerta(db, alerta_id)
 
 
-@router.put("/alertas-unico/{id}", response_model=AlertaUnicoOut)
+@router.put("/alertas-unico/{alerta_unico_id}", response_model=AlertaUnicoOut)
 def api_atualizar_alerta_unico(
-    id: int,
+    alerta_unico_id: int,
     dados: AlertaUnicoUpdate,
     db: Session = Depends(get_db),
     user=Depends(require_admin),
 ):
-    return atualizar_alerta_unico(db, id, dados.model_dump(exclude_unset=True))
+    return atualizar_alerta_unico(db, alerta_unico_id, dados.model_dump(exclude_unset=True))
 
 
-@router.delete("/alertas-unico/{id}")
+@router.delete("/alertas-unico/{alerta_unico_id}")
 def api_deletar_alerta_unico(
-    id: int,
+    alerta_unico_id: int,
     db: Session = Depends(get_db),
     user=Depends(require_admin),
 ):
-    deletar_alerta_unico(db, id)
+    deletar_alerta_unico(db, alerta_unico_id)
     return {"ok": True}

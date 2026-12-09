@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>
-      {% block title %}{{ user and user.nome or 'SRA' }}{% endblock %} - SRA
+      {% block title %}{{ user and user.nome or 'SRA' }}{# djlint:off #}{% endblock %}{# djlint:on #} - SRA
     </title>
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
     <link
@@ -14,7 +14,7 @@
       referrerpolicy="no-referrer"
     />
     <link rel="stylesheet" href="/static/css/app.css" />
-    {% block head_extra %}{% endblock %} {% if user %}
+    {% block head_extra %}{% endblock %}{# djlint:off #}{# djlint:on #} {% if user %}
     <meta
       name="sra-console-verbose"
       content="{{ sra_console_verbose|lower }}"
@@ -36,7 +36,7 @@
   _parts_hub[1].isdigit()) %} {% set _relatorio_sidebar_collapsed = _path ==
   '/relatorios' or _path == '/relatorios/' or _relatorio_sumario %}
   <body
-    class="{% if user %}sra-app {% if _relatorio_sidebar_collapsed %}sra-sidebar-collapsed{% endif %}{% endif %}{% block body_class %}{% endblock %}"
+    class="{% if user %}sra-app {% if _relatorio_sidebar_collapsed %}sra-sidebar-collapsed{% endif %}{% endif %}{% block body_class %}{# djlint:off #}{% endblock %}{# djlint:on #}"
   >
     {% if user %}
     <aside id="sb">
@@ -177,7 +177,7 @@
     ></div>
     <div id="main">
       <header id="dh">
-        <h2>{% block header %}{% endblock %}</h2>
+        <h2>{% block header %}{# djlint:off #}{% endblock %}{# djlint:on #}</h2>
         <div class="session-bar" title="Sessão atual">
           <span class="sf"
             ><span class="sf-lbl">Nome</span
@@ -190,10 +190,10 @@
         </div>
         <span class="meta">SEMIL - Consorcio Concremat-Transplan</span>
       </header>
-      <div id="content">{% block content %}{% endblock %}</div>
+      <div id="content">{% block content %}{# djlint:off #}{% endblock %}{# djlint:on #}</div>
     </div>
     {% else %}
-    <div id="auth-wrap">{% block auth %}{% endblock %}</div>
+    <div id="auth-wrap">{% block auth %}{# djlint:off #}{% endblock %}{# djlint:on #}</div>
     {% endif %} {% if user %}
     <script>
       (function () {

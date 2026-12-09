@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 {% block head_extra %}
 <link href="/static/css/usuarios.css" rel="stylesheet" />
-{% endblock %}
-{% block title %}Usuários{% endblock %}
-{% block header %}Usuários{% endblock %}
+{% endblock head_extra %}
+{% block title %}Usuários{% endblock title %}
+{% block header %}Usuários{% endblock header %}
 {% block content %}
   <section class="hero">
     <h1>Equipe e permissões</h1>
     <div class="subtitle">Cadastro de autores, coordenadores e administradores</div>
+    {% if user.role == 'admin' %}
+    <div class="hero-actions">
+      <a href="/usuarios-pendentes" class="btn btn-sm">Usuários pendentes</a>
+    </div>
+    {% endif %}
   </section>
   {% if user.role in ['admin','coordenador'] %}
     <section class="ss active-tab" id="ss-novo-usuario">
@@ -122,4 +127,4 @@
     </div>
   </section>
 <script src="/static/js/usuarios.js"></script>
-{% endblock %}
+{% endblock content %}

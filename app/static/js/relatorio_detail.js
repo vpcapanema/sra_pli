@@ -494,3 +494,33 @@
     }
   });
 })();
+
+// ---- Carregar status de domínio ----
+async function carregarStatusDominio() {
+  const selects = document.querySelectorAll('select[data-entidade]');
+  for (const select of selects) {
+    const entidade = select.dataset.entidade;
+    const statusSelecionado = select.dataset.statusSelecionado;
+
+    try {
+      const response = await fetch(`/dominio/status?entidade=${entidade}`);
+      const data = await response.json();
+
+      select.innerHTML = '';
+      data.status.forEach(status => {
+        const option = document.createElement('option');
+        option.value = status.codigo;
+        option.textContent = status.descricao;
+        if (status.codigo === statusSelecionado) {
+          option.selected = true;
+        }
+        select.appendChild(option);
+      });
+    } catch (error) {
+      console.error('Erro ao carregar status de domínio:', error);
+      select.innerHTML = '<option value="">Erro ao carregar</option>';
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', carregarStatusDominio);

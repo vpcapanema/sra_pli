@@ -1,12 +1,30 @@
 from fastapi import APIRouter, Request, Form, Depends, UploadFile, File
+from pydantic import BaseModel
+from typing import List, Optional
 
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..services import relatorios as relatorios_service
+from ..services.relatorios import ValidarSecoesRequest
 
 router = APIRouter(prefix="/relatorios", tags=["relatorios"])
+
+
+# Models para validação de seções
+
+
+class ReprovarSecoesRequest(BaseModel):
+    secao_ids: List[int]
+    user_id: int
+    comentario: str
+
+
+class ValidarTransicaoRequest(BaseModel):
+    entidade: str
+    status_origem: str
+    status_destino: str
 
 
 @router.get("/{rel_id}/blocos-confirmados.json")
@@ -205,3 +223,37 @@ async def editar_secoes_lote(
     db: Session = Depends(get_db),
 ):
     return await relatorios_service.editar_secoes_lote(rel_id, request, db)
+
+
+# Endpoints API para validação de seções (usados pelo modal da central de notificações)
+@router.get("/{rel_id}/secoes")
+def listar_secoes_por_usuario(
+    rel_id: int,
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Lista seções de um relatório filtrando por responsável (user_id)."""
+    return relatorios_service.listar_secoes_por_usuario(rel_id, user_id, request, db)
+
+
+@router.post("/{rel_id}/secoes/validar")
+def validar_secoes(
+    rel_id: int,
+    dados: ValidarSecoesRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Valida seções (altera status de 'enviado' para 'validado')."""
+    return relatorios_service.validar_secoes(rel_id, dados, request, db)
+
+
+@router.post("/{rel_id}/secoes/reprovar")
+def reprovar_secoes(
+    rel_id: int,
+    dados: ReprovarSecoesRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Reprova seções (altera status para 'corrigir' com comentário obrigatório)."""
+    return relatorios_service.reprovar_secoes(rel_id, dados, request, db)

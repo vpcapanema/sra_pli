@@ -1,10 +1,10 @@
 {# Partial reutilizado por entregas_painel.html e governanca_relatorio.html.
-   Variáveis esperadas no contexto:
-     rel          — instância de Relatorio (codigo, titulo, mes_referencia, status)
-     linhas       — lista de dicts produzidos por services.entregas.lista_painel.montar_lista_entregas
-     pode_acoes   — bool: exibe coluna 'Ações' apenas para admin/coordenador
-     redirect_to  — opcional; quando preenchido, é injetado nos forms para que a rota
-                    devolva 303 para essa URL após processar (caso da governança).
+   Variaveis esperadas no contexto:
+     rel          - instancia de Relatorio (codigo, titulo, mes_referencia, status)
+     linhas       - lista de dicts produzidos por services.entregas.lista_painel.montar_lista_entregas
+     pode_acoes   - bool: exibe coluna 'Acoes' apenas para admin/coordenador
+     redirect_to  - opcional; quando preenchido, e injetado nos forms para que a rota
+                    devolva 303 para essa URL apos processar (caso da governanca).
                     Sem redirect_to, a rota renderiza o painel inline (caso /relatorios/X/entregas).
 #}
 {% if linhas %}
@@ -63,29 +63,38 @@
           </td>
           {% if pode_acoes %}
             <td class="col-acoes">
-              <details class="acao-menu">
-                <summary class="acao-menu-trig" title="Ações de coordenação">⋮</summary>
-                <div class="acao-menu-pop">
-                  <form method="post" action="/relatorios/{{ rel.id }}/entregas/{{ l.entrega_id }}/status">
-                    {% if redirect_to %}<input type="hidden" name="redirect_to" value="{{ redirect_to }}">{% endif %}
-                    <label>
-                      Definir status:
-                      <select name="novo_status">
-                        <option value="pendente" {% if l.status == 'pendente' %}selected{% endif %}>pendente</option>
-                        <option value="notificado" {% if l.status == 'notificado' %}selected{% endif %}>notificado</option>
-                        <option value="aguardando_envio" {% if l.status == 'aguardando_envio' %}selected{% endif %}>aguardando envio</option>
-                        <option value="enviado" {% if l.status == 'enviado' %}selected{% endif %}>enviado</option>
-                        <option value="validado" {% if l.status == 'validado' %}selected{% endif %}>validado</option>
-                      </select>
-                    </label>
-                    <button type="submit" class="acao-btn">Aplicar</button>
-                  </form>
-                  <form method="post" action="/relatorios/{{ rel.id }}/entregas/{{ l.entrega_id }}/reenviar">
-                    {% if redirect_to %}<input type="hidden" name="redirect_to" value="{{ redirect_to }}">{% endif %}
-                    <button type="submit" class="acao-btn secondary">Reenviar lembrete</button>
-                  </form>
-                </div>
-              </details>
+              <div class="acao-botoes">
+                <button
+                  type="button"
+                  class="acao-btn acao-btn--validar"
+                  data-entrega-id="{{ l.entrega_id }}"
+                  data-user-id="{{ l.user_id }}"
+                  data-nome="{{ l.nome }}"
+                  data-perfil="{{ l.perfil }}"
+                  data-relatorio-id="{{ rel.id }}"
+                  data-codigo-relatorio="{{ rel.codigo }}"
+                  data-data-envio="{{ l.data_envio.strftime('%d/%m/%Y %H:%M') if l.data_envio else '' }}"
+                  onclick="abrirModalValidacao(this)"
+                  title="Validar seções enviadas"
+                >
+                  <i class="fas fa-check-circle"></i>
+                </button>
+                <form method="post" action="/relatorios/{{ rel.id }}/entregas/{{ l.entrega_id }}/reenviar" class="form-inline">
+                  {% if redirect_to %}<input type="hidden" name="redirect_to" value="{{ redirect_to }}">{% endif %}
+                  <button type="submit" class="acao-btn secondary" title="Reenviar lembrete">
+                    <i class="fas fa-bell"></i>
+                  </button>
+                </form>
+                <button
+                  type="button"
+                  class="acao-btn acao-btn--retentar"
+                  data-entrega-id="{{ l.entrega_id }}"
+                  onclick="retentarNotificacao(this)"
+                  title="Retentar notificação"
+                >
+                  <i class="fas fa-redo"></i>
+                </button>
+              </div>
             </td>
           {% endif %}
         </tr>

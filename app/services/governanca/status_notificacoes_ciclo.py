@@ -86,7 +86,6 @@ def _status_autor_notificacao(
         return {
             "nome": autor.nome,
             "email": autor.email,
-            "email2": autor.email2,
             "emails_status": [],
             "estado": "Pausado",
             "tag": "tag-neutral",
@@ -112,7 +111,6 @@ def _resumir_status_autor(autor: User, emails_status: list[dict[str, Any]]) -> d
     base = {
         "nome": autor.nome,
         "email": autor.email,
-        "email2": autor.email2,
         "emails_status": emails_status,
         "quando": quando,
         "contabilizar": True,

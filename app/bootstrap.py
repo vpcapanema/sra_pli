@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from .db import engine, SessionLocal, Base
-from .models import ParametrosCicloNotificacao, User, SECOES_PADRAO
+from .models import ParametrosCicloNotificacao, User, SECOES_PADRAO, DominioStatus, RegraTransicaoStatus
 from .auth import hash_password
 from .config import settings
 from . import models  # noqa: F401  garante registro dos modelos
@@ -165,9 +165,28 @@ def init_db() -> None:
             conn.execute(
                 text("ALTER TABLE parametros_ciclo_notificacao ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMP;")
             )
+            # DominioStatus: ajustar constraint única para (entidade, codigo)
+            conn.execute(text("ALTER TABLE dominio_status DROP CONSTRAINT IF EXISTS dominio_status_codigo_key;"))
+            conn.execute(
+                text(
+                    "DO $$ "
+                    "BEGIN "
+                    "IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dominio_status_entidade_codigo_key') THEN "
+                    "ALTER TABLE dominio_status DROP CONSTRAINT dominio_status_entidade_codigo_key; "
+                    "END IF; "
+                    "END $$;"
+                )
+            )
+            conn.execute(
+                text(
+                    "ALTER TABLE dominio_status ADD CONSTRAINT dominio_status_entidade_codigo_key UNIQUE (entidade, codigo);"
+                )
+            )
     with SessionLocal() as db:
         ensure_admin(db)
         ensure_parametros_ciclo_notificacao(db)
+        ensure_dominio_status(db)
+        ensure_regras_transicao_status(db)
 
 
 def ensure_parametros_ciclo_notificacao(db: Session) -> None:
@@ -175,6 +194,108 @@ def ensure_parametros_ciclo_notificacao(db: Session) -> None:
     if db.get(ParametrosCicloNotificacao, 1) is None:
         db.add(ParametrosCicloNotificacao(id=1))
         db.commit()
+
+
+def ensure_dominio_status(db: Session) -> None:
+    """Popula a tabela de domínio de status com valores padrão."""
+    status_definicoes = [
+        # Status de seção
+        ("secao", "pendente", "Pendente de preenchimento", 1, "#eab308"),
+        ("secao", "em_andamento", "Em andamento", 2, "#f97316"),
+        ("secao", "enviado", "Enviada para validação", 3, "#3b82f6"),
+        ("secao", "validado", "Validada pelo coordenador", 4, "#8b5cf6"),
+        ("secao", "aprovada", "Aprovada para edição final", 5, "#22c55e"),
+        ("secao", "corrigir", "Necessita correção", 6, "#ef4444"),
+        # Status de entrega
+        ("entrega", "pendente", "Pendente de preenchimento", 1, "#eab308"),
+        ("entrega", "em_andamento", "Em andamento", 2, "#f97316"),
+        ("entrega", "enviado", "Enviada para validação", 3, "#3b82f6"),
+        ("entrega", "validado", "Validada pelo coordenador", 4, "#8b5cf6"),
+        ("entrega", "aprovada", "Aprovada para edição final", 5, "#22c55e"),
+        ("entrega", "corrigir", "Necessita correção", 6, "#ef4444"),
+        # Status de relatório
+        ("relatorio", "aberto", "Aberto — edição pelos autores", 1, "#22c55e"),
+        ("relatorio", "em_revisao", "Em revisão — coordenação", 2, "#f97316"),
+        ("relatorio", "finalizado", "Finalizado — PDF entregue", 3, "#3b82f6"),
+        # Status de email_confirmacao
+        ("email_confirmacao", "pendente", "Aguardando confirmação", 1, "#eab308"),
+        ("email_confirmacao", "confirmado", "Confirmado pelo provedor", 2, "#22c55e"),
+        ("email_confirmacao", "falha", "Falha no envio", 3, "#ef4444"),
+        # Status de bloco
+        ("bloco", "pendente", "Pendente de edição", 1, "#eab308"),
+        ("bloco", "importado", "Importado de PDF/DOCX", 2, "#3b82f6"),
+        ("bloco", "confirmado", "Confirmado/bloqueado", 3, "#22c55e"),
+    ]
+
+    for entidade, codigo, descricao, ordem, cor in status_definicoes:
+        existente = (
+            db.query(DominioStatus).filter(DominioStatus.entidade == entidade, DominioStatus.codigo == codigo).first()
+        )
+        if not existente:
+            db.add(
+                DominioStatus(entidade=entidade, codigo=codigo, descricao=descricao, ordem=ordem, cor=cor, ativo=True)
+            )
+    db.commit()
+
+
+def ensure_regras_transicao_status(db: Session) -> None:
+    """Popula a tabela de regras de transição de status com valores padrão."""
+    regras_definicoes = [
+        # Transições de seção
+        ("secao", "pendente", "em_andamento", "Autor inicia edição da seção"),
+        ("secao", "em_andamento", "enviado", "Autor envia seção para validação"),
+        ("secao", "em_andamento", "pendente", "Autor cancela edição"),
+        ("secao", "enviado", "validado", "Coordenador valida seção"),
+        ("secao", "enviado", "corrigir", "Coordenador reprova seção"),
+        ("secao", "validado", "aprovada", "Coordenador aprova para edição final"),
+        ("secao", "validado", "corrigir", "Coordenador reprova após validação"),
+        ("secao", "corrigir", "em_andamento", "Autor corrige a seção"),
+        ("secao", "corrigir", "enviado", "Autor reenvia após correção"),
+        # Transições de entrega
+        ("entrega", "pendente", "em_andamento", "Autor inicia preenchimento"),
+        ("entrega", "em_andamento", "enviado", "Autor envia todas as seções"),
+        ("entrega", "em_andamento", "pendente", "Autor cancela preenchimento"),
+        ("entrega", "enviado", "validado", "Coordenador valida entrega"),
+        ("entrega", "enviado", "corrigir", "Coordenador reprova entrega"),
+        ("entrega", "validado", "aprovada", "Coordenador aprova entrega"),
+        ("entrega", "validado", "corrigir", "Coordenador reprova após validação"),
+        ("entrega", "corrigir", "em_andamento", "Autor corrige a entrega"),
+        ("entrega", "corrigir", "enviado", "Autor reenvia após correção"),
+        # Transições de relatório
+        ("relatorio", "aberto", "em_revisao", "Coordenador inicia revisão editorial"),
+        ("relatorio", "em_revisao", "aberto", "Coordenador reabre para edição"),
+        ("relatorio", "em_revisao", "finalizado", "Coordenador finaliza relatório"),
+        ("relatorio", "finalizado", "em_revisao", "Coordenador reabre para revisão"),
+        # Transições de email_confirmacao
+        ("email_confirmacao", "pendente", "confirmado", "Evento confirmado pelo provedor"),
+        ("email_confirmacao", "pendente", "falha", "Evento falhou no provedor"),
+        # Transições de bloco
+        ("bloco", "pendente", "importado", "Bloco importado de PDF/DOCX"),
+        ("bloco", "pendente", "confirmado", "Bloco confirmado/bloqueado"),
+        ("bloco", "importado", "confirmado", "Bloco confirmado após importação"),
+        ("bloco", "confirmado", "pendente", "Bloco desbloqueado para edição"),
+        ("bloco", "confirmado", "importado", "Bloco reimportado"),
+        # Transições de seção (bloco confirmado → seção enviada)
+        ("secao", "em_andamento", "enviado", "Autor envia seção após confirmar blocos"),
+    ]
+
+    for entidade, origem, destino, descricao in regras_definicoes:
+        existente = (
+            db.query(RegraTransicaoStatus)
+            .filter(
+                RegraTransicaoStatus.entidade == entidade,
+                RegraTransicaoStatus.status_origem == origem,
+                RegraTransicaoStatus.status_destino == destino,
+            )
+            .first()
+        )
+        if not existente:
+            db.add(
+                RegraTransicaoStatus(
+                    entidade=entidade, status_origem=origem, status_destino=destino, descricao=descricao, ativo=True
+                )
+            )
+    db.commit()
 
 
 def ensure_admin(db: Session) -> None:

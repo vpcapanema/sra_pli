@@ -92,10 +92,8 @@
           <div class="ucr-field ucr-coord-st" id="ucr-wrap-st">
             <label for="sel-sec-status">Status</label>
             <div class="ucr-side-wrap">
-              <select id="sel-sec-status" title="Status da seção">
-                <option value="pendente"{% if status_sel == 'pendente' %} selected{% endif %}>Pendente</option>
-                <option value="em_andamento"{% if status_sel == 'em_andamento' %} selected{% endif %}>Em andamento</option>
-                <option value="aprovada"{% if status_sel == 'aprovada' %} selected{% endif %}>Aprovada</option>
+              <select id="sel-sec-status" title="Status da seção" data-entidade="secao" data-status-selecionado="{{ status_sel }}">
+                <option value="">Carregando...</option>
               </select>
             </div>
           </div>
@@ -338,6 +336,7 @@
               </th>
               <th class="th-wrap">Textos e Char</th>
               <th class="th-wrap">Adicionado por</th>
+              <th class="th-wrap">Status Bloco</th>
               <th class="th-wrap">Data de adição</th>
               <th class="th-wrap">Data de atualização</th>
               <th class="th-acoes th-wrap">Ações</th>
@@ -384,6 +383,9 @@
                 </small>
               </td>
               <td>{{ b.autor.nome if b.autor else '—' }}</td>
+              <td>
+                <span class="status-badge status-{{ b.status }}">{{ b.status }}</span>
+              </td>
               <td>{{ b.created_at.strftime("%d/%m/%y %H:%M") }}</td>
               <td>{{ b.updated_at.strftime("%d/%m/%y %H:%M") }}</td>
               <td class="sec-td-actions">

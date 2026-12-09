@@ -5,6 +5,179 @@
 <link href="/static/css/governanca.css" rel="stylesheet" />
 <link href="/static/css/central_notificacoes.css" rel="stylesheet" />
 <script src="/static/js/central_alertas.js" defer></script>
+<script>
+// Variáveis globais para o modal de validação
+let validacaoDados = {
+  entregaId: null,
+  userId: null,
+  relatorioId: null,
+  secoes: []
+};
+
+// Abrir modal de validação
+function abrirModalValidacao(botao) {
+  validacaoDados.entregaId = botao.dataset.entregaId;
+  validacaoDados.userId = botao.dataset.userId;
+  validacaoDados.relatorioId = botao.dataset.relatorioId;
+
+  // Preencher cabeçalho
+  document.getElementById('val-nome').textContent = botao.dataset.nome;
+  document.getElementById('val-perfil').textContent = botao.dataset.perfil;
+  document.getElementById('val-codigo-relatorio').textContent = botao.dataset.codigoRelatorio;
+  document.getElementById('val-data-envio').textContent = botao.dataset.dataEnvio || '—';
+
+  // Limpar comentário
+  document.getElementById('validacao-comentario').value = '';
+
+  // Carregar seções
+  carregarSecoesParaValidacao();
+
+  // Mostrar modal
+  document.getElementById('modal-validacao').classList.remove('is-hidden');
+}
+
+// Fechar modal de validação
+function fecharModalValidacao() {
+  document.getElementById('modal-validacao').classList.add('is-hidden');
+  validacaoDados = { entregaId: null, userId: null, relatorioId: null, secoes: [] };
+}
+
+// Carregar seções para validação
+async function carregarSecoesParaValidacao() {
+  const lista = document.getElementById('validacao-secoes-lista');
+  lista.innerHTML = '<p class="muted-dash">Carregando seções...</p>';
+
+  try {
+    const response = await fetch(`/api/relatorios/${validacaoDados.relatorioId}/secoes?user_id=${validacaoDados.userId}`);
+    if (!response.ok) throw new Error('Erro ao carregar seções');
+
+    const data = await response.json();
+    validacaoDados.secoes = data.secoes || [];
+
+    if (validacaoDados.secoes.length === 0) {
+      lista.innerHTML = '<p class="muted-dash">Nenhuma seção encontrada para este usuário.</p>';
+      return;
+    }
+
+    // Renderizar seções
+    lista.innerHTML = validacaoDados.secoes.map(secao => `
+      <div class="validacao-secao-item" data-secao-id="${secao.id}">
+        <div class="validacao-secao-header">
+          <span class="validacao-secao-numero">${secao.numero} - ${secao.titulo}</span>
+          <span class="validacao-secao-status ${secao.status}">${secao.status}</span>
+        </div>
+        <div class="validacao-secao-conteudo">
+          ${secao.conteudo_renderizado || '<em>Sem conteúdo</em>'}
+        </div>
+      </div>
+    `).join('');
+  } catch (error) {
+    console.error('Erro ao carregar seções:', error);
+    lista.innerHTML = '<p class="muted-dash" style="color: #dc2626;">Erro ao carregar seções. Tente novamente.</p>';
+  }
+}
+
+// Validar seções
+async function validarSecoes() {
+  const secoesParaValidar = validacaoDados.secoes.filter(s => s.status === 'enviado');
+
+  if (secoesParaValidar.length === 0) {
+    alert('Não há seções com status "enviado" para validar.');
+    return;
+  }
+
+  if (!confirm(`Deseja validar ${secoesParaValidar.length} seção(ões)? Isso alterará o status para "validado" e consolidará para edição do coordenador.`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/relatorios/${validacaoDados.relatorioId}/secoes/validar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        secao_ids: secoesParaValidar.map(s => s.id),
+        user_id: validacaoDados.userId
+      })
+    });
+
+    if (!response.ok) throw new Error('Erro ao validar seções');
+
+    alert('Seções validadas com sucesso!');
+    fecharModalValidacao();
+    location.reload();
+  } catch (error) {
+    console.error('Erro ao validar seções:', error);
+    alert('Erro ao validar seções. Tente novamente.');
+  }
+}
+
+// Reprovar seções
+async function reprovarSecoes() {
+  const comentario = document.getElementById('validacao-comentario').value.trim();
+
+  if (!comentario) {
+    alert('O campo de comentário é obrigatório ao reprovar seções.');
+    document.getElementById('validacao-comentario').focus();
+    return;
+  }
+
+  const secoesParaReprovar = validacaoDados.secoes.filter(s => s.status === 'enviado' || s.status === 'validado');
+
+  if (secoesParaReprovar.length === 0) {
+    alert('Não há seções com status "enviado" ou "validado" para reprovar.');
+    return;
+  }
+
+  if (!confirm(`Deseja reprovar ${secoesParaReprovar.length} seção(ões)? Isso alterará o status para "corrigir" e o usuário será notificado.`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/relatorios/${validacaoDados.relatorioId}/secoes/reprovar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        secao_ids: secoesParaReprovar.map(s => s.id),
+        user_id: validacaoDados.userId,
+        comentario: comentario
+      })
+    });
+
+    if (!response.ok) throw new Error('Erro ao reprovar seções');
+
+    alert('Seções reprovadas com sucesso!');
+    fecharModalValidacao();
+    location.reload();
+  } catch (error) {
+    console.error('Erro ao reprovar seções:', error);
+    alert('Erro ao reprovar seções. Tente novamente.');
+  }
+}
+
+// Retentar notificação
+async function retentarNotificacao(botao) {
+  const entregaId = botao.dataset.entregaId;
+
+  if (!confirm('Deseja retentar o envio de notificações para esta entrega?')) {
+    return;
+  }
+
+  try {
+    const response = await fetch('/central-notificacoes/testar/retry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+
+    if (!response.ok) throw new Error('Erro ao retentar notificação');
+
+    alert('Notificação retentada com sucesso!');
+    location.reload();
+  } catch (error) {
+    console.error('Erro ao retentar notificação:', error);
+    alert('Erro ao retentar notificação. Tente novamente.');
+  }
+}
+</script>
 {% endblock %}
 
 {% block title %}Central de Notificações{% endblock %}
@@ -15,6 +188,63 @@
 {% include "complementos/_governanca_macros.html" %}
 
 {% include "complementos/_central_notificacoes_conteudo.html" %}
+
+<!-- Modal de Validação de Seções -->
+<div id="modal-validacao" class="gov-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-validacao-title">
+  <div class="gov-modal-box gov-modal-box--lg">
+    <div class="gov-modal-hdr">
+      <strong id="modal-validacao-title">Validar Seções</strong>
+      <button type="button" class="gov-modal-close" onclick="fecharModalValidacao()" aria-label="Fechar">×</button>
+    </div>
+    <div class="gov-modal-body">
+      <!-- Cabeçalho com informações do usuário -->
+      <div class="validacao-cabecalho">
+        <div class="validacao-info-row">
+          <span class="validacao-label">Nome do usuário:</span>
+          <span class="validacao-valor" id="val-nome"></span>
+        </div>
+        <div class="validacao-info-row">
+          <span class="validacao-label">Perfil de usuário:</span>
+          <span class="validacao-valor" id="val-perfil"></span>
+        </div>
+        <div class="validacao-info-row">
+          <span class="validacao-label">Código Relatório:</span>
+          <span class="validacao-valor" id="val-codigo-relatorio"></span>
+        </div>
+        <div class="validacao-info-row">
+          <span class="validacao-label">Data do envio:</span>
+          <span class="validacao-valor" id="val-data-envio"></span>
+        </div>
+      </div>
+
+      <!-- Lista de seções para validação -->
+      <div class="validacao-secoes-container">
+        <h3>Seções para Avaliação</h3>
+        <div id="validacao-secoes-lista" class="validacao-secoes-lista">
+          <p class="muted-dash">Carregando seções...</p>
+        </div>
+      </div>
+
+      <!-- Campo de comentário -->
+      <div class="validacao-comentario-container">
+        <label for="validacao-comentario" class="validacao-label">
+          Comentário <span class="validacao-obrigatorio">(obrigatório caso reprovar)</span>:
+        </label>
+        <textarea
+          id="validacao-comentario"
+          class="validacao-textarea"
+          rows="4"
+          placeholder="Insira sua justificativa caso esteja reprovando alguma seção..."
+        ></textarea>
+      </div>
+    </div>
+    <div class="gov-modal-footer">
+      <button type="button" class="gov-btn gov-btn--secondary" onclick="fecharModalValidacao()">Cancelar</button>
+      <button type="button" class="gov-btn gov-btn--error" onclick="reprovarSecoes()">Reprovar</button>
+      <button type="button" class="gov-btn gov-btn--primary" onclick="validarSecoes()">Validar</button>
+    </div>
+  </div>
+</div>
 
 <div class="cn-sender-container">
     <section class="cn-hero">

@@ -1005,7 +1005,7 @@ def recompute_status_enviado(db: Session, user_id: int, rel_id: int) -> bool:
 
 
 def recompute_status_secao_enviado(db: Session, sec_id: int) -> bool:
-    """Promove a seção para ``enviado`` se todos os blocos estão ``bloqueado=true``.
+    """Promove a seção para ``enviado`` se todos os blocos estão ``confirmado``.
     Retorna ``True`` se mudou.
     """
     secao = db.get(Secao, sec_id)
@@ -1016,7 +1016,9 @@ def recompute_status_secao_enviado(db: Session, sec_id: int) -> bool:
     if not blocos:
         return False
 
-    if not all(b.bloqueado for b in blocos):
+    # Validar: seção só pode mudar para enviado se todos os blocos estiverem confirmados
+    if not all(b.status == "confirmado" for b in blocos):
+        log.warning("Seção %d não pode mudar para 'enviado': blocos não confirmados", sec_id)
         return False
 
     secao.status = "enviado"

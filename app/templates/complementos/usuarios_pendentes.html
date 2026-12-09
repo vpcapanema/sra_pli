@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<link href="/static/css/usuarios.css" rel="stylesheet" />
+{% endblock head_extra %}
+{% block title %}Usuários Pendentes{% endblock title %}
+{% block content %}
+<div class="page-header">
+  <h1>Usuários Pendentes de Aprovação</h1>
+</div>
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+{% if pendentes|length == 0 %}
+  <div class="alert alert-ok">Nenhum usuário pendente de aprovação.</div>
+{% else %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>E-mail</th>
+        <th>E-mail secundário</th>
+        <th>Perfil</th>
+        <th>Data de cadastro</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in pendentes %}
+      <tr>
+        <td>{{ u.nome }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.email2 or '-' }}</td>
+        <td>{{ u.role }}</td>
+        <td>{{ u.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td class="actions-cell">
+          <form method="post" action="/usuarios/{{ u.id }}/aprovar">
+            <button type="submit" class="btn btn-sm btn-success">Aprovar</button>
+          </form>
+          <form method="post" action="/usuarios/{{ u.id }}/rejeitar">
+            <button type="submit" class="btn btn-sm btn-danger">Rejeitar</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+<p><a href="/usuarios">Voltar para lista de usuários</a></p>
+{% endblock content %}

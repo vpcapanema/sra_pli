@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<link href="/static/css/usuarios.css" rel="stylesheet" />
+{% endblock head_extra %}
+{% block title %}Criar conta{% endblock title %}
+{% block auth %}
+  <div class="login-card">
+    <h1>Criar conta</h1>
+    <p class="lede">
+      Sistema de Relatórios de Atividades
+      <br>
+      Consórcio Concremat–Transplan
+    </p>
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    {% if notice %}<div class="alert alert-ok">{{ notice }}</div>{% endif %}
+    <form method="post" action="/criar-conta">
+      <label for="cc-nome">Nome completo</label>
+      <input id="cc-nome" type="text" name="nome" title="Nome completo" placeholder="Seu nome completo" required autofocus autocomplete="name" />
+      <label for="cc-email">E-mail</label>
+      <input id="cc-email" type="email" name="email" title="E-mail" placeholder="voce@empresa.com" required autocomplete="email" />
+      <label for="cc-email2">E-mail secundário (opcional)</label>
+      <input id="cc-email2" type="email" name="email2" title="E-mail secundário" placeholder="voce2@empresa.com" autocomplete="email" />
+      <label for="cc-role">Perfil</label>
+      <select id="cc-role" name="role" title="Perfil da conta" required>
+        <option value="autor" selected>Autor</option>
+        <option value="coordenador">Coordenador</option>
+        <option value="admin">Administrador</option>
+      </select>
+      <label for="cc-password">Senha</label>
+      <div class="login-password-row">
+        <input id="cc-password" type="password" name="password" title="Senha" placeholder="sua senha" required autocomplete="new-password" />
+        <button type="button" class="btn-show-pw" id="cc-toggle-pw" aria-controls="cc-password" aria-pressed="false" title="Mostrar senha">Mostrar</button>
+      </div>
+      <label for="cc-password2">Confirmar senha</label>
+      <div class="login-password-row">
+        <input id="cc-password2" type="password" name="password2" title="Confirmar senha" placeholder="repita a senha" required autocomplete="new-password" />
+      </div>
+      <button type="submit">Criar conta</button>
+    </form>
+    <p class="login-extra">
+      <a class="login-forgot-link" href="/login">Voltar ao login</a>
+    </p>
+    <script src="/static/js/login.js"></script>
+  </div>
+{% endblock auth %}

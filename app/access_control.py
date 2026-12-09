@@ -51,6 +51,7 @@ _SKIP_PATHS_EXACT = frozenset(
         "/logout",
         "/recuperar-senha",
         "/recuperar-senha/definir",
+        "/criar-conta",
     }
 )
 

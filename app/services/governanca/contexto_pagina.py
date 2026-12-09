@@ -1,4 +1,5 @@
 """Montagem do contexto Jinja da página de governança."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -20,6 +21,9 @@ from .datas_horarios import (
     formatar_datetime_input_sao_paulo,
     formatar_datetime_sao_paulo,
 )
+from .execucao_manual_jobs import RESULTADO_TESTE_SESS_KEY
+from .status_jobs_cron import cron_status_real
+from .status_notificacoes_ciclo import ciclo_execucao_rows
 
 
 def tag_modo_envio(modo: str) -> str:
@@ -30,9 +34,6 @@ def tag_modo_envio(modo: str) -> str:
         "desligado": '<span class="tag">desligado</span>',
     }
     return tags.get(modo, f'<span class="tag">{modo}</span>')
-from .execucao_manual_jobs import RESULTADO_TESTE_SESS_KEY
-from .status_jobs_cron import cron_status_real
-from .status_notificacoes_ciclo import ciclo_execucao_rows
 
 
 def montar_contexto_governanca(request: Request, db: Session, user: User) -> dict[str, Any]:
@@ -43,9 +44,7 @@ def montar_contexto_governanca(request: Request, db: Session, user: User) -> dic
     cron_status = cron_status_real()
     relatorio_filtro = next((rel for rel in listas[5] if rel.id == relatorio_id), None)
     entregas_ciclo = _entregas_ciclo(db, relatorio_id)
-    lista_entregas_linhas, lista_entregas_pode_acoes = _carregar_lista_entregas(
-        db, relatorio_filtro, user
-    )
+    lista_entregas_linhas, lista_entregas_pode_acoes = _carregar_lista_entregas(db, relatorio_filtro, user)
     return {
         "user": user,
         "ciclo_row": listas[0],
@@ -81,9 +80,7 @@ def montar_contexto_governanca(request: Request, db: Session, user: User) -> dic
     }
 
 
-def _carregar_lista_entregas(
-    db: Session, rel: Relatorio | None, viewer: User
-) -> tuple[list[dict[str, Any]], bool]:
+def _carregar_lista_entregas(db: Session, rel: Relatorio | None, viewer: User) -> tuple[list[dict[str, Any]], bool]:
     """Mesma fonte do painel /relatorios/{id}/entregas. Sem relatório no filtro,
     a lista vem vazia (o template mostra estado neutro)."""
     if rel is None:

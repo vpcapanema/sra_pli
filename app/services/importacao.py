@@ -1379,7 +1379,15 @@ async def confirmar_importacao(  # pylint: disable=too-many-locals,too-many-stat
                 )
             )
             if sec.status == "pendente":
-                sec.status = "em_andamento"
+                # Regra: não pode ter seção em_andamento com blocos confirmados
+                blocos_confirmados = db.query(Bloco).filter(
+                    Bloco.secao_id == sec.id,
+                    Bloco.status == "confirmado"
+                ).first()
+                if blocos_confirmados:
+                    sec.status = "enviado"
+                else:
+                    sec.status = "em_andamento"
             # Se a seção existente não tem responsável, atribui o responsável selecionado no formulário
             if sec.responsavel_id is None:
                 if responsavel_id_enviado:

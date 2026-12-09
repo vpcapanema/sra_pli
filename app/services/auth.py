@@ -130,6 +130,14 @@ def login_submit(
                 email_preenchido=email_norm,
                 status_code=401,
             )
+        if user.status != "aprovado":
+            return response_login(
+                request,
+                error="Sua conta ainda não foi aprovada pelo administrador.",
+                role=perfil,
+                email_preenchido=email_norm,
+                status_code=403,
+            )
         _clear_pwd_reset_session(request)
         request.session["user_id"] = user.id
         request.session["user_role"] = user.role
@@ -160,6 +168,105 @@ def login_submit(
 def logout(request: Request):
     request.session.clear()
     return response_client_goto("/login")
+
+
+def criar_conta_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "complementos/criar_conta.html",
+        {"error": None},
+    )
+
+
+def criar_conta_submit(
+    request: Request,
+    nome: str,
+    email: str,
+    email2: str,
+    password: str,
+    password2: str,
+    role: str,
+    db: Session,
+):
+    perfil = (role or "").strip().lower()
+    if perfil not in _ROLES_LOGIN:
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": "Perfil inválido."},
+            status_code=400,
+        )
+    email_norm, err_email = normalizar_email_obrigatorio(email)
+    if err_email:
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": err_email},
+            status_code=400,
+        )
+    email2_norm, err_email2 = normalizar_email_secundario_obrigatorio(email2)
+    if err_email2:
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": err_email2},
+            status_code=400,
+        )
+    try:
+        nome_fmt = formatar_nome_pessoa(nome)
+    except ValueError as e:
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": str(e)},
+            status_code=400,
+        )
+    pw = (password or "").strip()
+    if len(pw) < 6:
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": "A senha deve ter ao menos 6 caracteres."},
+            status_code=400,
+        )
+    if pw != (password2 or "").strip():
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": "As senhas não coincidem."},
+            status_code=400,
+        )
+    if db.query(User).filter(User.email == email_norm, User.role == perfil).first():
+        return templates.TemplateResponse(
+            request,
+            "complementos/criar_conta.html",
+            {"error": "Já existe conta com este e-mail e perfil."},
+            status_code=400,
+        )
+    novo = User(
+        nome=nome_fmt,
+        email=email_norm,
+        email2=email2_norm,
+        password_hash=hash_password(pw),
+        role=perfil,
+        status="pendente",
+    )
+    db.add(novo)
+    db.commit()
+    _log.info(
+        "Auto-cadastro: criado id=%s email=%s role=%s status=pendente",
+        novo.id,
+        email_norm,
+        perfil,
+    )
+    return templates.TemplateResponse(
+        request,
+        "complementos/criar_conta.html",
+        {
+            "error": None,
+            "notice": "Conta criada com sucesso! Aguarde aprovação do administrador para acessar o sistema.",
+        },
+    )
 
 
 def recuperar_senha_page(request: Request):
@@ -460,7 +567,6 @@ def usuario_edit_submit(  # pylint: disable=too-many-arguments,too-many-return-s
     role_anterior = alvo.role
 
     alvo.email = email_norm
-    alvo.email2 = email2_norm
     alvo.nome = nome_fmt
 
     if viewer.role == "admin" and role and role in ("admin", "coordenador", "autor"):
@@ -489,3 +595,80 @@ def usuario_edit_submit(  # pylint: disable=too-many-arguments,too-many-return-s
         viewer.id,
     )
     return response_usuario_edit(request, db, alvo.id, ok="1")
+
+
+def usuarios_pendentes_page(request: Request, db: Session):
+    user = current_user(request, db)
+    if not user or user.role not in ("admin", "coordenador"):
+        return response_login(request)
+    pendentes = db.query(User).filter(User.status == "pendente").order_by(User.created_at).all()
+    return templates.TemplateResponse(
+        request,
+        "complementos/usuarios_pendentes.html",
+        {"user": user, "pendentes": pendentes},
+    )
+
+
+def usuario_aprovar_submit(user_id: int, request: Request, db: Session):
+    user = current_user(request, db)
+    if not user or user.role != "admin":
+        return response_login(request)
+    alvo = db.get(User, user_id)
+    if not alvo:
+        return response_usuarios(request, db, error="Usuário não encontrado.")
+    if alvo.status != "pendente":
+        return response_usuarios(request, db, error="Usuário não está pendente.")
+    alvo.status = "aprovado"
+    db.commit()
+    # Se o usuário for autor, garantir entregas pendentes em relatórios abertos
+    if alvo.role == "autor":
+        from .entregas.lista_painel import garantir_entregas_para_autor
+
+        if garantir_entregas_para_autor(db, alvo):
+            db.commit()
+    _log.info(
+        "Auto-cadastro: aprovado id=%s email=%s role=%s operador_id=%s",
+        alvo.id,
+        alvo.email,
+        alvo.role,
+        user.id,
+    )
+    return templates.TemplateResponse(
+        request,
+        "complementos/usuarios_pendentes.html",
+        {
+            "user": user,
+            "pendentes": db.query(User).filter(User.status == "pendente").order_by(User.created_at).all(),
+            "ok": f"Usuário {alvo.nome} aprovado com sucesso.",
+        },
+    )
+
+
+def usuario_rejeitar_submit(user_id: int, request: Request, motivo: str, db: Session):
+    user = current_user(request, db)
+    if not user or user.role != "admin":
+        return response_login(request)
+    alvo = db.get(User, user_id)
+    if not alvo:
+        return response_usuarios(request, db, error="Usuário não encontrado.")
+    if alvo.status != "pendente":
+        return response_usuarios(request, db, error="Usuário não está pendente.")
+    alvo.status = "rejeitado"
+    db.commit()
+    _log.info(
+        "Auto-cadastro: rejeitado id=%s email=%s role=%s motivo=%s operador_id=%s",
+        alvo.id,
+        alvo.email,
+        alvo.role,
+        motivo,
+        user.id,
+    )
+    return templates.TemplateResponse(
+        request,
+        "complementos/usuarios_pendentes.html",
+        {
+            "user": user,
+            "pendentes": db.query(User).filter(User.status == "pendente").order_by(User.created_at).all(),
+            "ok": f"Usuário {alvo.nome} rejeitado.",
+        },
+    )

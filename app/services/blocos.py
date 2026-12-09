@@ -285,9 +285,15 @@ def aprovar_blocos_lote(
     agora = datetime.utcnow()
     with tx_session() as txdb:
         txdb.query(Bloco).filter(Bloco.id.in_(ids)).update(
-            {Bloco.bloqueado: True, Bloco.updated_at: agora},
+            {Bloco.bloqueado: True, Bloco.status: "confirmado", Bloco.updated_at: agora},
             synchronize_session=False,
         )
+
+    # Regra: não pode ter seção em_andamento com blocos confirmados
+    if anc_sec.status == "em_andamento":
+        anc_sec.status = "enviado"
+        db.commit()
+
     _atribuir_responsavel_por_blocos_confirmados(db, rel_id, [b.secao_id for b in blocos])
     _hooks_recompute_entrega_varias_secoes(db, rel_id, [b.secao_id for b in blocos])
     return response_conteudo_upload(request, db, rel_id, sec_id)
@@ -383,9 +389,15 @@ def confirmar_bloco(rel_id: int, sec_id: int, bloco_id: int, request: Request, d
         return chk
     _, anc_sec = chk
     b = _require_bloco_na_subarvore(db, rel_id, anc_sec, bloco_id)
-    b.bloqueado = True
 
+    b.bloqueado = True
+    b.status = "confirmado"
     b.updated_at = datetime.utcnow()
+
+    # Regra: não pode ter seção em_andamento com blocos confirmados
+    if anc_sec.status == "em_andamento":
+        anc_sec.status = "enviado"
+
     db.commit()
     _atribuir_responsavel_por_blocos_confirmados(db, rel_id, [b.secao_id])
     _hook_recompute_entrega(db, rel_id, b.secao_id)
@@ -412,6 +424,7 @@ def desbloquear_bloco(rel_id: int, sec_id: int, bloco_id: int, request: Request,
         raise HTTPException(400, detail="Bloco já está desbloqueado.")
 
     b.bloqueado = False
+    b.status = "pendente"
     b.updated_at = datetime.utcnow()
     db.commit()
     return response_conteudo_upload(request, db, rel_id, sec_id)

@@ -75,21 +75,9 @@
             >
               <div class="coord-field-row">
                 <div class="coord-field">
-                  <label for="coord-rel-status">Alterar estado para</label>
-                  <select
-                    id="coord-rel-status"
-                    name="status"
-                    title="Novo estado do relatório"
-                  >
-                    <option value="aberto"{% if rel.status == "aberto" %} selected{% endif %}>
-                      Aberto — edição pelos autores
-                    </option>
-                    <option value="em_revisao"{% if rel.status == "em_revisao" %} selected{% endif %}>
-                      Em revisão — coordenação
-                    </option>
-                    <option value="finalizado"{% if rel.status == "finalizado" %} selected{% endif %}>
-                      Finalizado — PDF entregue
-                    </option>
+                  <label for="rel-status">Status</label>
+                  <select id="rel-status" name="status" data-entidade="relatorio" data-status-selecionado="{{ rel.status }}">
+                    <option value="">Carregando...</option>
                   </select>
                 </div>
                 <div class="coord-submit-wrap">
@@ -219,7 +207,7 @@
                   <span>(clonados / autor)</span>
                 </span>
               </th>
-              <th>Status</th>
+              <th>Status Seção</th>
               <th>Ações</th>
             </tr>
           </thead>
@@ -315,13 +303,7 @@
                 >
               </td>
               <td class="status-col">
-                {% if s.status == 'aprovada' %}
-                <span class="sbadge s-completo">aprovada</span>
-                {% elif s.status == 'em_andamento' %}
-                <span class="sbadge s-andamento">em andamento</span>
-                {% else %}
-                <span class="sbadge s-pendente">pendente</span>
-                {% endif %}
+                <span class="status-badge status-{{ s.status }}">{{ s.status }}</span>
               </td>
               <td>
                 <div class="td-actions">
