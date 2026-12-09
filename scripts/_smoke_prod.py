@@ -1,4 +1,5 @@
-"""Smoke minimo contra producao Render."""
+"""Smoke minimo contra producao na VM AWS."""
+import os
 from __future__ import annotations
 
 import http.cookiejar
@@ -6,7 +7,7 @@ import json
 import urllib.error
 import urllib.request
 
-BASE = "https://sra-pli-starter.onrender.com"
+BASE = os.environ["APP_BASE_URL"].rstrip("/")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

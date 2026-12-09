@@ -14,11 +14,11 @@ Modo de produção real: sem mocks, dados fictícios ou atalhos.
 
 ## Stack E Arquitetura
 
-- Backend: FastAPI; ORM: SQLAlchemy 2; Banco: PostgreSQL real (geralmente remoto no Render).
+- Backend: FastAPI; ORM: SQLAlchemy 2; Banco: PostgreSQL real (geralmente remoto).
 - Templates: Jinja2 com HTML tradicional. Frontend: HTML/CSS/JS simples — **não migrar para React**.
 - PDF: desativado em produção; pré-visualização usa HTML A4 a partir de `app/templates/pdf/relatorio.html`, e a exportação disponível é DOCX.
 - Sessão assinada via `SessionMiddleware`; senha com `bcrypt`. Uploads de figura ficam no banco em `Figura.dados` (binário).
-- Deploy: Docker e Render. Evite acionar WeasyPrint em produção; a pré-visualização HTML A4 substitui a geração de PDF para não consumir recursos do serviço.
+- Deploy: Docker Compose na VM AWS. Evite acionar WeasyPrint em produção; a pré-visualização HTML A4 substitui a geração de PDF para não consumir recursos do serviço.
 
 ### Arquivos Centrais
 
@@ -51,7 +51,7 @@ Modo de produção real: sem mocks, dados fictícios ou atalhos.
 - `app/notificacoes/`: orquestração do ciclo mensal — `service.py` (`abrir_periodo`, `notificar_autores_abertura`, `enviar_lembretes`, `retry_falhas`, `recompute_status_enviado`, `alterar_status_entrega`, `reenviar_manual`, `reprovar_entrega`), `email_sender.py`, `modelos.py`, `templates/email_notificacao.{html,txt}`.
 - `app/services/validacao/`: checagens estruturais por entrega (`checagens_entrega.py:montar_checagens_validacao`), checagens estruturais agregadas globais (`checagens_globais.py:montar_checagens_globais`) e revisão linguística sob demanda (`revisao_linguistica.py:analisar_relatorio`). **Revisão linguística:** `language_tool_python` está em `requirements.txt`; com **Java 8+** no PATH o serviço usa LanguageTool (gramática, estilo e ortografia). Sem Java (ou se o LT falhar ao subir), permanece **só ortografia** (`pyspellchecker`). A resposta JSON e a página 2.2 indicam o modo. Modo "desligado" só se nenhum pacote estiver importável. **Vocabulário do projeto** combina constantes em `_VOCAB_PROJETO` (siglas universais: PLI, SEMIL, DAEE, SRA…) com termos persistidos em `vocabulario_revisao` (modelo `VocabularioRevisao`, escopo global ao contrato, único por `termo` lowercased). `carregar_vocabulario_db(db)` lê os termos no início de cada análise; `adicionar_termo_vocabulario(db, termo, user_id)` é idempotente e invalida o singleton `_SP_INSTANCE` para refletir o novo termo na próxima análise sem reiniciar o processo. Endpoint `POST /relatorios/{id}/revisao-linguistica/vocabulario` (admin/coord) recebe `{"termo": "..."}`; o botão **+ Dicionário** no dock da Revisão editorial (achados de ortografia) consome esse endpoint.
 - `app/services/entregas/lista_painel.py`: fonte única da «Lista de entregas» renderizada por `_lista_entregas_partial.html` em `/relatorios/{id}/entregas`, na governança (Tabela 1) e no rodapé da Validação. Mudança de regra/coluna reflete nos três lugares.
-- `app/cron/`: pontos de entrada CLI dos jobs (`abrir_periodo`, `enviar_lembretes`, `retry_falhas`) — `python -m app.cron.NOME_DO_JOB` no Render Cron ou cron externo.
+- `app/cron/`: pontos de entrada CLI dos jobs (`abrir_periodo`, `enviar_lembretes`, `retry_falhas`) — `python -m app.cron.NOME_DO_JOB` no cron da VM ou cron externo.
 - `app/sumario_extractor.py`: extração de sumário a partir de PDFs entregues/disponíveis.
 - `app/numeracao.py`: renumeração hierárquica (`renumerar_relatorio`), consolidação de referências para marcadores estáveis (`consolidar_referencias`) e `secao_ids_na_subarvore` (âncora + descendentes pelo número).
 - `app/templates/`: telas Jinja; `app/templates/pdf/relatorio.html` é o template visual reaproveitado pelo preview HTML A4.
@@ -229,7 +229,6 @@ Cron (Track 5):
 - Teste prático: `scripts/teste_http_cron_notificacao.py` (`--http`/`--in-process`; `--no-force` imita produção; `--cadeia-atribuir` atribui seção e notifica). E2E completo: `scripts/_e2e_notificacoes.py`.
 - Schedules externos espelham dias/horários guardados (`/governanca-relatorio` e `app/cron/*.py`).
 
-Variáveis de ambiente (`.env.example` / `render.yaml`): `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_FROM_NAME`, `APP_BASE_URL`, `NOTIFICAR_HABILITADO`, `NOTIFICAR_SANDBOX`, `SENDGRID_EVENT_WEBHOOK_TOKEN`, `CRON_TOKEN`; `SESSION_COOKIE_SECURE` (produção HTTPS: cookie de sessão com `Secure`; `render.yaml` define `true`). Opcionais para status do cron externo: `CRONJOB_ORG_API_KEY` (`sync: false` no Render, valor só no ambiente) e `CRONJOB_ORG_JOB_*`.
 
 Fonte única do nome `.dotx` em `app/notificacoes/modelos.py` (`slug_titulo`, `filename_para`, `caminho_para`); `scripts/build_canonical_upload_dotx.py` importa daqui.
 
@@ -272,7 +271,7 @@ Ordem obrigatória nas rotas que mutam estrutura: (1) `consolidar_referencias` A
 
 ## Banco E Performance
 
-Banco geralmente remoto (Render) com latência alta. `app/db.py` usa pool, keepalives e `isolation_level="AUTOCOMMIT"` para reduzir round-trips.
+Banco geralmente remoto com latência alta. `app/db.py` usa pool, keepalives e `isolation_level="AUTOCOMMIT"` para reduzir round-trips.
 
 - Evite N+1 (`selectinload`, `load_only`, agregações, lote).
 - Operações multi-statement com atomicidade real → `tx_session` ou `with db.begin()`.
@@ -323,7 +322,7 @@ A reescrita SRA 2.0 vive em `SRA_2_0/` (FastAPI + SQLAlchemy + Jinja2).
 - `dom_tipos_elemento`: 30 elementos OOXML com `categoria` + `suporte` + `ooxml_tag` (0009)
 - `relatorios_finalizados` reescrita: `revisao_id`, `artefato_docx`, `checksum_docx`, `snapshot_conteudo` JSONB, `mes/ano_referencia`, `nome_arquivo` (0009)
 - `secoes_canonicas`: `obrigatoria`, `dinamica`, `responsavel_default`, `numero` (0009)
-- `templates_dotx`: `dados BYTEA NULL` + `caminho_disco` + `tamanho_bytes` (0010 - Render PG nao comporta 308MB blobs)
+- `templates_dotx`: `dados BYTEA NULL` + `caminho_disco` + `tamanho_bytes` (0010 - armazenamento em disco para arquivos grandes)
 - `blocos`: `confirmado_por_autor_em/id` + `aprovado_por_coord_em/id` (0011)
 - `templates_mensagem`: assunto + corpo Jinja2, versionado por tipo (0012)
 

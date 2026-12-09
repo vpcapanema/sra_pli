@@ -5,6 +5,7 @@ Envia todos os tipos de notificacao configurados para um destinatario especifico
 Uso:
     python scripts/teste_todos_emails.py destino@exemplo.com
 """
+import os
 from __future__ import annotations
 
 import argparse
@@ -25,7 +26,7 @@ from app.notificacoes.email_context_arvore import (  # noqa: E402
 
 def _contexto_base(destinatario_nome: str) -> dict:
     """Contexto comum para todos os tipos de email."""
-    base_url = "https://sra-pli-starter.onrender.com"
+    base_url = os.environ["APP_BASE_URL"].rstrip("/")
     arvore = [
         {
             "numero": "4.1",
@@ -70,7 +71,7 @@ def _contexto_base(destinatario_nome: str) -> dict:
 
 def _contexto_boas_vindas(destinatario_nome: str) -> dict:
     """Contexto específico para email de boas-vindas."""
-    base_url = "https://sra-pli-starter.onrender.com"
+    base_url = os.environ["APP_BASE_URL"].rstrip("/")
     return {
         "destinatario_nome": destinatario_nome,
         "destinatario_email": "vinicius.capanema@concremat-transplan.com.br",
@@ -83,7 +84,7 @@ def _contexto_boas_vindas(destinatario_nome: str) -> dict:
 
 def _contexto_customizado(destinatario_nome: str) -> dict:
     """Contexto específico para email customizado."""
-    base_url = "https://sra-pli-starter.onrender.com"
+    base_url = os.environ["APP_BASE_URL"].rstrip("/")
     return {
         "destinatario_nome": destinatario_nome,
         "assunto": "Teste de email customizado",

@@ -25,7 +25,7 @@ Este ficheiro é **agnóstico de IDE** (não depende de Cursor, VS Code, Copilot
 | PDF/Entrega | Preview HTML A4 (`app/templates/pdf/relatorio.html`) + **DOCX** via `python-docx` |
 | Sessão | Cookies assinados (`SECRET_KEY`, middleware de sessão) |
 | E-mail | **SendGrid** (envio + webhook de eventos) |
-| Deploy típico | **Docker** + **Render** (`render.yaml` na raiz) |
+| Deploy típico | **Docker Compose** na VM AWS da Concremat |
 | Jobs agendados | HTTP `POST /admin/cron/...` com **`X-Cron-Token`** (cron externo, ex. cron-job.org) ou CLI em `app/cron/` |
 
 ---
@@ -43,7 +43,7 @@ Este ficheiro é **agnóstico de IDE** (não depende de Cursor, VS Code, Copilot
 | `app/notificacoes/` | Serviço de notificações e templates de e-mail |
 | `app/services/` | Lógica de domínio (validação, importação, etc.) |
 | `scripts/` | PowerShell/Python de deploy, diagnóstico, testes |
-| `render.yaml` | Blueprint Render (plano de instância, `envVars`; segredos com `sync: false`) |
+| `compose.aws.yml` | Serviço de produção na VM e arquivo de ambiente fora do repositório. |
 | `.env.example` | **Lista de referência** de variáveis de ambiente (sem valores reais) |
 | `.cursor/project-instructions.md` | Domínio, rotas, permissões, fluxos (fonte longa de referência do projeto) |
 
@@ -55,9 +55,7 @@ Este ficheiro é **agnóstico de IDE** (não depende de Cursor, VS Code, Copilot
 |----------|------------|-----------------------------------|
 | **PostgreSQL** | Base de dados da aplicação | `DATABASE_URL` (`.env.example`, `app/config.py`) |
 | **SendGrid** | Envio de e-mails do ciclo de notificações; webhook de eventos | `SENDGRID_API_KEY`, `SENDGRID_FROM_*`, `SENDGRID_EVENT_WEBHOOK_TOKEN`, `APP_BASE_URL`, `NOTIFICAR_*` |
-| **Render** (ou outro PaaS) | Hospedagem do container, envs de produção | `render.yaml`; no painel: mesmas chaves que `.env.example` onde `sync: false` |
 | **cron-job.org** (opcional) | Painel de governança mostra estado dos jobs HTTP | `CRONJOB_ORG_API_KEY`, `CRONJOB_ORG_JOB_*` |
-| **Render CLI** (opcional, máquina do developer) | Script de commit/deploy consulta API | `RENDER_API_KEY` e `RENDER_SERVICE_ID` (ver `scripts/sra_commit_deploy.ps1`; **não** versionar valores) |
 | **Quill 2** (CDN jsDelivr) | Editor WYSIWYG na UI | Sem chave de API; dependência de rede pública |
 
 **Nota:** revisão linguística pode usar **LanguageTool** local (Java no PATH); não é um “serviço cloud” obrigatório com API key no repo.
@@ -80,20 +78,17 @@ Este ficheiro é **agnóstico de IDE** (não depende de Cursor, VS Code, Copilot
 | Local | Função |
 |-------|--------|
 | **`.env`** (raiz, **não versionado**) | `DATABASE_URL`, `SECRET_KEY`, `ADMIN_PASSWORD`, chaves SendGrid, tokens de cron/webhook, etc. **Não listar nem copiar para chats/issues.** |
-| **Variáveis de utilizador do SO** | Ex.: `RENDER_API_KEY` para a pipeline de deploy — exigida por `scripts/sra_commit_deploy.ps1` quando se espera o passo Render (ver comentários no script). |
 
 ### 3. Produção / staging (hospedagem)
 
 | Local | Função |
 |-------|--------|
-| **Painel Render → Web Service → Environment** | Valores reais de `DATABASE_URL`, `SECRET_KEY`, `SENDGRID_API_KEY`, `CRON_TOKEN`, `SENDGRID_EVENT_WEBHOOK_TOKEN`, etc. Chaves declaradas em `render.yaml` com `sync: false` **não** vêm do Git; definem-se só no painel ou API do Render. |
-| **`render.yaml`** | Documenta **quais** chaves existem no serviço; valores sensíveis: `sync: false`. Não coloque segredos em claro no YAML versionado. |
 
 ### 4. Scripts que assumem segredos no ambiente
 
 | Ficheiro | O que espera |
 |----------|----------------|
-| `scripts/sra_commit_deploy.ps1` | `RENDER_API_KEY` (e opcionalmente `RENDER_SERVICE_ID`) no ambiente para polling de deploy |
+| `scripts/sra_commit_deploy.ps1` | Usa SSH pelo alias `concremat-aws` para executar o deploy na VM. |
 | `scripts/teste_http_cron_notificacao.py` | `CRON_TOKEN`, URL do serviço |
 | `scripts/e2e_numeracao_playwright.py`, `scripts/teste_real_ciclo_notificacao.py`, etc. | Tipicamente `DATABASE_URL` e credenciais alinhadas ao `.env` |
 
@@ -113,7 +108,7 @@ Se alterar nomes de variáveis, atualize **`.env.example`**, **`app/config.py`**
 3. **`app/config.py`** — o que a app carrega de facto.
 4. **`.cursor/project-instructions.md`** — domínio, rotas, PDF, notificações, convenções (ficheiro longo; fonte principal do produto).
 5. **`AGENTS.md`** (raiz) — convenções de agentes **neste** repo (lint, `project-instructions`, skills em `.cursor/`).
-6. **`render.yaml`** — se a tarefa for deploy/infra.
+6. **`compose.aws.yml`** e **`deploy/deploy-aws.sh`** para deploy e infraestrutura.
 
 ---
 
@@ -122,7 +117,7 @@ Se alterar nomes de variáveis, atualize **`.env.example`**, **`app/config.py`**
 - **Nunca** commitar `.env`, chaves API, tokens de produção, nem saídas de logs com passwords.
 - **Não** colar valores reais em issues, PRs, chats públicos ou screenshots.
 - Tratar **`SECRET_KEY`**, **`CRON_TOKEN`**, **`SENDGRID_EVENT_WEBHOOK_TOKEN`** e **`DATABASE_URL`** como credenciais de mesmo nível de sensibilidade que passwords.
-- Preferir **rotação** se um valor tiver sido exposto (SendGrid: revogar key no painel; cron: gerar novo token e atualizar Render + cron-job.org).
+- Preferir **rotação** se um valor tiver sido exposto (SendGrid: revogar key no painel; cron: gerar novo token e atualizar a VM e o cron-job.org).
 - Em **PRs**, usar `.env.example` só com placeholders; diff mínimo em ficheiros de configuração.
 - Para **SendGrid sem enviar** em desenvolvimento: deixar `SENDGRID_API_KEY` vazio ou usar `NOTIFICAR_SANDBOX=true` conforme comentários em `.env.example`.
 
@@ -139,5 +134,3 @@ Não lês nem reproduzas .env. Segue AGENTS.md e .cursor/project-instructions.md
 ```
 
 ---
-
-*Última dica:* se a tarefa for só domínio/rotas/UI, a profundidade está em **`.cursor/project-instructions.md`**; se for integração externa, segurança ou deploy, cruze sempre com **`.env.example`**, **`render.yaml`** e **`app/config.py`**.

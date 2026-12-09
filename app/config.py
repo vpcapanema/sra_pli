@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Postgres real (Render). Sem fallback: a aplicação exige DATABASE_URL no .env.
+    # PostgreSQL de producao. Sem fallback: a aplicação exige DATABASE_URL no .env.
     DATABASE_URL: str
     # Defaults inseguros so servem em dev; validacao abaixo bloqueia prod.
     SECRET_KEY: str = "dev-secret-change-me"
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""  # ex: relatorio.atividades.pli@outlook.com
     SMTP_PASSWORD: str = ""  # App Password do Outlook/Gmail
     # URL base usada nos links dos emails. Em produção: domínio do Render.
-    APP_BASE_URL: str = "https://sra-pli-starter.onrender.com"
+    APP_BASE_URL: str = "http://localhost:8001"
     # Limite para analise de TXT/DOCX na importacao assistida (antes da confirmacao).
     IMPORTACAO_ANALISAR_MAX_BYTES: int = 20 * 1024 * 1024
     # Kill switch global. False = nada é enviado nem registrado em

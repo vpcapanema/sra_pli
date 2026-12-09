@@ -67,7 +67,7 @@
 #### 1. Como faço o primeiro acesso ao sistema?
 
 **Resposta:** Você receberá um e-mail do coordenador com:
-- Link do sistema: https://sra-pli-starter.onrender.com/login
+- Link do sistema: endereço publicado na VM AWS
 - Seu e-mail de login (corporativo)
 - Senha temporária
 
@@ -85,7 +85,7 @@ No primeiro acesso:
 #### 2. Esqueci minha senha, o que fazer?
 
 **Resposta:** Use a funcionalidade de recuperação de senha:
-1. Acesse https://sra-pli-starter.onrender.com/recuperar-senha
+1. Acesse endereço publicado na VM AWS
 2. Digite seu e-mail
 3. Selecione o perfil "Autor"
 4. Clique em "Enviar"
@@ -643,6 +643,6 @@ Se sua pergunta não foi respondida aqui:
 
 ---
 
-**Sistema:** https://sra-pli-starter.onrender.com  
+**Sistema:** endereço publicado na VM AWS
 **Versão:** SRA v1.0 (PLI/SP-2050)  
 **Última atualização:** Abril/2026

@@ -1,0 +1,19 @@
+services:
+  sra:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - ${SRA_ENV_FILE:-/etc/pli/sra.env}
+    ports:
+      - "127.0.0.1:8112:8000"
+    volumes:
+      - sra_relatorios:/app/relatorios_entregues
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  sra_relatorios:

@@ -1,5 +1,6 @@
 """Envia emails com novas senhas para todos os autores."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -49,7 +50,7 @@ for u in autores:
 </ul>
 
 <p><strong>Link de acesso:</strong></p>
-<p><a href="https://sra-pli-starter.onrender.com/login">https://sra-pli-starter.onrender.com/login</a></p>
+<p><a href="{os.environ["APP_BASE_URL"].rstrip("/")}/login">{os.environ["APP_BASE_URL"].rstrip("/")}/login</a></p>
 
 <p><strong>Instruções importantes:</strong></p>
 <ul>
@@ -74,7 +75,7 @@ Usuário: {u.email}
 Senha: {senha}
 
 Link de acesso:
-https://sra-pli-starter.onrender.com/login
+{os.environ["APP_BASE_URL"].rstrip("/")}/login
 
 Instruções importantes:
 - Ao fazer o primeiro acesso, por favor altere sua senha para uma senha pessoal de sua preferência.

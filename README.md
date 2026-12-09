@@ -11,7 +11,7 @@ visual Concremat e gera o PDF final pronto para assinatura eletrônica.
 - **Frontend**: HTML + Jinja2 (sem React, conforme preferência do projeto)
 - **Entrega final**: DOCX (`python-docx`) + preview HTML A4 renderizado em tela
 - **Auth**: sessão assinada (`itsdangerous`) + bcrypt
-- **Deploy**: Docker + Render (web service + Postgres gerenciado)
+- **Deploy**: Docker Compose na VM AWS da Concremat
 
 ## Estrutura
 
@@ -29,7 +29,7 @@ app/
   templates/         # UI HTML + pdf/relatorio.html
   static/css/app.css # Tema Concremat/PLI (paleta navy/green)
 Dockerfile
-render.yaml
+compose.aws.yml
 requirements.txt
 ```
 
@@ -79,17 +79,11 @@ npm run spell       # roda cspell nos diretórios cobertos pelo cspell.json
 > No Cursor/VS Code o spell-check funciona pela extensão recomendada em
 > `.vscode/extensions.json` sem precisar de `node_modules/`.
 
-## Segredos
+## Publicação na VM AWS da Concremat
 
-- `.env` (local) e variáveis no painel do Render (produção). Nunca commitar.
-- Scripts de manutenção (`scripts/*.py`) leem `DATABASE_URL` do ambiente.
-- A task `SRA: status do último deploy Render` lê `RENDER_API_TOKEN` do
-  ambiente; se ausente, abre prompt seguro (campo password).
+A tarefa `SRA: commit + push + deploy VM AWS` publica a branch `main` via SSH e executa `deploy/deploy-aws.sh`. O serviço escuta em `127.0.0.1:8112`; inclua `deploy/nginx-sra.conf` no Nginx em um host HTTPS próprio para o SRA, pois a aplicação usa URLs absolutas a partir da raiz.
 
-## Deploy no Render
-
-O `render.yaml` na raiz declara os dois serviços (Postgres + Web). Após criar o **Blueprint**
-no Render apontando para este repositório, definir manualmente o segredo `ADMIN_PASSWORD`.
+Na primeira implantação, restaure o banco PostgreSQL de produção na infraestrutura de destino. Preencha `/etc/pli/sra.env` conforme `.env.example`, incluindo `DATABASE_URL`, `SECRET_KEY`, `APP_ENV=production` e `APP_BASE_URL` com o endereço HTTPS. Preserve e transfira os relatórios e modelos armazenados em disco. A rotina verifica o banco e aguarda o `/health` antes de informar sucesso.
 
 ## Funcionalidades v1
 

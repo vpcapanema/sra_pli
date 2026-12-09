@@ -2,7 +2,7 @@
 
 ## 🔐 Acesso
 
-**URL:** https://sra-pli-starter.onrender.com/login
+**URL:** endereço publicado na VM AWS
 
 | Campo | Valor |
 |-------|-------|
@@ -30,7 +30,7 @@
 
 ### Detalhamento:
 
-1. **Login** → `https://sra-pli-starter.onrender.com/login`
+1. **Login** → `endereço publicado na VM AWS`
 2. **Abrir seção** → Menu > Sumário > Editar
 3. **Adicionar conteúdo** → Importar arquivo OU digitar manualmente
 4. **Confirmar blocos** → Selecionar + botão "Confirmar"
@@ -210,16 +210,16 @@ Mais texto...
 
 | Recurso | URL |
 |---------|-----|
-| **Login** | https://sra-pli-starter.onrender.com/login |
-| **Dashboard** | https://sra-pli-starter.onrender.com/dashboard |
-| **Recuperar Senha** | https://sra-pli-starter.onrender.com/recuperar-senha |
-| **Healthcheck** | https://sra-pli-starter.onrender.com/health |
+| **Login** | endereço publicado na VM AWS |
+| **Dashboard** | endereço publicado na VM AWS |
+| **Recuperar Senha** | endereço publicado na VM AWS |
+| **Healthcheck** | endereço publicado na VM AWS |
 
 ---
 
 ## 📞 Suporte
 
-- **Sistema:** https://sra-pli-starter.onrender.com
+- **Sistema:** endereço publicado na VM AWS
 - **Coordenador:** Contato via sistema ou e-mail corporativo
 - **Tutorial Completo:** `docs/TUTORIAL_AUTOR.md`
 

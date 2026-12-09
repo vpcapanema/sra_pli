@@ -15,7 +15,7 @@ Como **autor** do relatório mensal D20, você é responsável por preencher o c
 Você receberá um e-mail do coordenador contendo:
 - **E-mail de login** (seu e-mail corporativo)
 - **Senha inicial** (temporária)
-- **Link do sistema:** `https://sra-pli-starter.onrender.com`
+- **Link do sistema:** `endereço publicado na VM AWS`
 
 ### 1.2. Primeiro Acesso
 
@@ -256,7 +256,7 @@ No painel direito, você vê em tempo real:
 
 ### Passo a Passo Recomendado:
 
-1. **Login** → Acesse `https://sra-pli-starter.onrender.com/login` com e-mail e perfil "Autor"
+1. **Login** → Acesse `endereço publicado na VM AWS` com e-mail e perfil "Autor"
 
 2. **Navegue até sua seção** → Menu "2. Relatório" > "Sumário" (`/relatorios/{rel_id}`) > Clique em "Editar" na sua seção
 
@@ -393,7 +393,7 @@ Você receberá e-mails automáticos em momentos-chave:
 
 ## 11. Contato e Suporte
 
-- **Sistema em Produção:** https://sra-pli-starter.onrender.com
+- **Sistema em Produção:** endereço publicado na VM AWS
 - **Coordenador do Projeto:** Entre em contato via sistema ou e-mail corporativo
 - **Documentação Técnica:** Repositório GitHub do projeto
 - **Mapa da Aplicação:** `/mapa-aplicacao` (apenas coordenadores/admin)

@@ -111,11 +111,11 @@ Esta pasta contém toda a documentação necessária para autores que precisam s
 
 | Recurso | URL |
 |---------|-----|
-| **Sistema (Produção)** | https://sra-pli-starter.onrender.com |
-| **Login** | https://sra-pli-starter.onrender.com/login |
-| **Dashboard** | https://sra-pli-starter.onrender.com/dashboard |
-| **Recuperar Senha** | https://sra-pli-starter.onrender.com/recuperar-senha |
-| **Healthcheck** | https://sra-pli-starter.onrender.com/health |
+| **Sistema (Produção)** | endereço publicado na VM AWS |
+| **Login** | endereço publicado na VM AWS |
+| **Dashboard** | endereço publicado na VM AWS |
+| **Recuperar Senha** | endereço publicado na VM AWS |
+| **Healthcheck** | endereço publicado na VM AWS |
 
 ---
 
@@ -199,7 +199,7 @@ Você receberá e-mails automáticos em momentos-chave:
 
 ## 📞 Suporte
 
-- **Sistema:** https://sra-pli-starter.onrender.com
+- **Sistema:** endereço publicado na VM AWS
 - **Coordenador:** Contato via sistema ou e-mail corporativo
 - **Documentação Técnica:** Repositório GitHub do projeto
 - **Mapa da Aplicação:** `/mapa-aplicacao` (apenas coordenadores/admin)

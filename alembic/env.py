@@ -4,9 +4,9 @@ Uso:
     alembic revision --autogenerate -m "mensagem"
     alembic upgrade head
 
-Em producao, execute `alembic upgrade head` no deploy hook (Render: buildCommand
-ou releaseCommand). O bootstrap.py continua ativo como safety net para schemas
-antigos; novas mudancas de schema devem ir como migration.
+Em producao, execute `alembic upgrade head` na VM apos restaurar o banco.
+O bootstrap continua como apoio para schemas antigos. Novas mudancas devem
+ser aplicadas por migrations.
 """
 from __future__ import annotations
 
